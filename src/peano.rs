@@ -1,0 +1,154 @@
+use std::marker::PhantomData;
+
+#[derive(Default)]
+pub struct Zero;
+
+pub struct Succ<T: Positive> {
+    _data: PhantomData<T>,
+}
+
+pub trait Positive {}
+impl Positive for Zero {}
+impl<T: Positive> Positive for Succ<T> {}
+
+impl<T: Positive> Default for Succ<T> {
+    fn default() -> Self {
+        Self { _data: PhantomData }
+    }
+}
+
+pub type One = Succ<Zero>;
+pub type Two = Succ<One>;
+pub type Three = Succ<Two>;
+
+pub struct Pred<T: Negative> {
+    _data: PhantomData<T>,
+}
+pub trait Negative {}
+impl Negative for Zero {}
+impl<T: Negative> Negative for Pred<T> {}
+
+impl<T: Negative> Default for Pred<T> {
+    fn default() -> Self {
+        Self { _data: PhantomData }
+    }
+}
+
+pub type MinOne = Pred<Zero>;
+pub type MinTwo = Pred<MinOne>;
+pub type MinThree = Pred<MinTwo>;
+
+pub trait Add<T> {
+    type Result;
+}
+pub type Plus<A, B> = <A as Add<B>>::Result;
+
+impl<U> Add<U> for Zero {
+    type Result = U;
+}
+
+impl<A: Positive, B: Positive> Add<B> for Succ<A>
+where
+    A: Add<B>,
+    Plus<A, B>: Positive,
+{
+    type Result = Succ<Plus<A, B>>;
+}
+
+impl<A: Negative, B: Negative> Add<B> for Pred<A>
+where
+    A: Add<B>,
+    Plus<A, B>: Negative,
+{
+    type Result = Pred<Plus<A, B>>;
+}
+
+impl<A: Negative, B: Positive> Add<Succ<B>> for Pred<A>
+where
+    A: Add<B>,
+{
+    type Result = Plus<A, B>;
+}
+
+impl<A: Positive, B: Negative> Add<Pred<B>> for Succ<A>
+where
+    A: Add<B>,
+{
+    type Result = Plus<A, B>;
+}
+
+pub trait Neg {
+    type Result;
+}
+pub type Negate<T> = <T as Neg>::Result;
+
+impl Neg for Zero {
+    type Result = Zero;
+}
+
+impl<T: Positive + Neg> Neg for Succ<T>
+where
+    Negate<T>: Negative,
+{
+    type Result = Pred<Negate<T>>;
+}
+
+impl<T: Negative + Neg> Neg for Pred<T>
+where
+    Negate<T>: Positive,
+{
+    type Result = Succ<Negate<T>>;
+}
+
+pub type Minus<A, B> = Plus<A, Negate<B>>;
+
+#[cfg(test)]
+mod test {
+    use crate::test_utils::static_type_eq;
+
+    use super::*;
+
+    #[test]
+    fn test_add_positive() {
+        static_type_eq!(One, Plus<Zero, One>);
+        static_type_eq!(One, Plus<One, Zero>);
+        static_type_eq!(Two, Plus<One, One>);
+    }
+
+    #[test]
+    fn test_add_negative() {
+        static_type_eq!(MinOne, Plus<Zero, MinOne>);
+        static_type_eq!(MinOne, Plus<MinOne, Zero>);
+        static_type_eq!(MinTwo, Plus<MinOne, MinOne>);
+    }
+
+    #[test]
+    fn test_add_negative_positive() {
+        static_type_eq!(Zero, Plus<One, MinOne>);
+        static_type_eq!(Zero, Plus<MinOne, One>);
+        static_type_eq!(Zero, Plus<Two, MinTwo>);
+        static_type_eq!(Zero, Plus<MinTwo, Two>);
+
+        static_type_eq!(One, Plus<MinOne, Two>);
+        static_type_eq!(One, Plus<Two, MinOne>);
+
+        static_type_eq!(MinOne, Plus<One, MinTwo>);
+        static_type_eq!(MinOne, Plus<MinTwo, One>);
+    }
+
+    #[test]
+    fn test_add_negate() {
+        static_type_eq!(Zero, Negate<Zero>);
+        static_type_eq!(One, Negate<MinOne>);
+        static_type_eq!(MinOne, Negate<One>);
+        static_type_eq!(Two, Negate<MinTwo>);
+        static_type_eq!(MinTwo, Negate<Two>);
+    }
+
+    #[test]
+    fn test_minus() {
+        static_type_eq!(MinOne, Minus<Zero, One>);
+        static_type_eq!(One, Minus<One, Zero>);
+        static_type_eq!(Zero, Minus<One, One>);
+    }
+}
