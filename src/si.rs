@@ -21,7 +21,7 @@ macro_rules! define {
     (@comp_before $cur:ident) => {};
     (@comp_before $cur:ident $next:ident $($rest:tt)*) => {
         impl Comp<$next> for $cur {
-            type Before = False;
+            type Before = True;
             type Equal = False;
         }
         define!(@comp_before $cur $($rest)*);
@@ -29,7 +29,7 @@ macro_rules! define {
     (@comp_after $cur:ident) => {};
     (@comp_after $cur:ident $next:ident $($rest:tt)*) => {
         impl Comp<$next> for $cur {
-            type Before = True;
+            type Before = False;
             type Equal = False;
         }
         define!(@comp_after $cur $($rest)*);
@@ -44,3 +44,23 @@ macro_rules! define {
 }
 
 define!((Kelvin Mole Candela Ampere Kilogram Meter Second) ());
+
+#[cfg(test)]
+mod test {
+    use crate::test_utils::static_type_eq;
+
+    use super::*;
+
+    #[test]
+    fn test_before() {
+        static_type_eq!(True, Before<Kelvin, Second>);
+        static_type_eq!(False, Before<Second, Kelvin>);
+        static_type_eq!(False, Before<Kelvin, Kelvin>);
+    }
+
+    #[test]
+    fn test_equal() {
+        static_type_eq!(False, Equal<Kelvin, Second>);
+        static_type_eq!(True, Equal<Kelvin, Kelvin>);
+    }
+}

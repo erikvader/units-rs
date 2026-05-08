@@ -36,9 +36,13 @@ impl<T: NonPositive> Default for Pred<T> {
     }
 }
 
-pub type MinOne = Pred<Zero>;
-pub type MinTwo = Pred<MinOne>;
-pub type MinThree = Pred<MinTwo>;
+pub type NegOne = Pred<Zero>;
+pub type NegTwo = Pred<NegOne>;
+pub type NegThree = Pred<NegTwo>;
+
+pub trait NonZero: Number {}
+impl<T: NonNegative> NonZero for Succ<T> {}
+impl<T: NonPositive> NonZero for Pred<T> {}
 
 pub trait Add<T> {
     type Result;
@@ -119,13 +123,13 @@ impl<T: NonPositive> Number for Pred<T> {
 
 pub trait Calculable<T>: Add<T> + Neg + Add<Negate<T>> + Number
 where
-    T: Neg + Number,
+    T: Neg,
 {
 }
 impl<A, B> Calculable<B> for A
 where
     A: Add<B> + Neg + Add<Negate<B>> + Number,
-    B: Neg + Number,
+    B: Neg,
 {
 }
 
@@ -146,37 +150,37 @@ mod test {
 
     #[test]
     fn test_add_negative() {
-        static_type_eq!(MinOne, Plus<Zero, MinOne>);
-        static_type_eq!(MinOne, Plus<MinOne, Zero>);
-        static_type_eq!(MinTwo, Plus<MinOne, MinOne>);
+        static_type_eq!(NegOne, Plus<Zero, NegOne>);
+        static_type_eq!(NegOne, Plus<NegOne, Zero>);
+        static_type_eq!(NegTwo, Plus<NegOne, NegOne>);
     }
 
     #[test]
     fn test_add_negative_positive() {
-        static_type_eq!(Zero, Plus<One, MinOne>);
-        static_type_eq!(Zero, Plus<MinOne, One>);
-        static_type_eq!(Zero, Plus<Two, MinTwo>);
-        static_type_eq!(Zero, Plus<MinTwo, Two>);
+        static_type_eq!(Zero, Plus<One, NegOne>);
+        static_type_eq!(Zero, Plus<NegOne, One>);
+        static_type_eq!(Zero, Plus<Two, NegTwo>);
+        static_type_eq!(Zero, Plus<NegTwo, Two>);
 
-        static_type_eq!(One, Plus<MinOne, Two>);
-        static_type_eq!(One, Plus<Two, MinOne>);
+        static_type_eq!(One, Plus<NegOne, Two>);
+        static_type_eq!(One, Plus<Two, NegOne>);
 
-        static_type_eq!(MinOne, Plus<One, MinTwo>);
-        static_type_eq!(MinOne, Plus<MinTwo, One>);
+        static_type_eq!(NegOne, Plus<One, NegTwo>);
+        static_type_eq!(NegOne, Plus<NegTwo, One>);
     }
 
     #[test]
     fn test_add_negate() {
         static_type_eq!(Zero, Negate<Zero>);
-        static_type_eq!(One, Negate<MinOne>);
-        static_type_eq!(MinOne, Negate<One>);
-        static_type_eq!(Two, Negate<MinTwo>);
-        static_type_eq!(MinTwo, Negate<Two>);
+        static_type_eq!(One, Negate<NegOne>);
+        static_type_eq!(NegOne, Negate<One>);
+        static_type_eq!(Two, Negate<NegTwo>);
+        static_type_eq!(NegTwo, Negate<Two>);
     }
 
     #[test]
     fn test_minus() {
-        static_type_eq!(MinOne, Minus<Zero, One>);
+        static_type_eq!(NegOne, Minus<Zero, One>);
         static_type_eq!(One, Minus<One, Zero>);
         static_type_eq!(Zero, Minus<One, One>);
     }
