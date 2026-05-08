@@ -1,17 +1,19 @@
 use std::marker::PhantomData;
 
+use crate::bool::{Bool, False, True};
+
 #[derive(Default)]
 pub struct Zero;
 
-pub struct Succ<T: Positive> {
+pub struct Succ<T: NonNegative> {
     _data: PhantomData<T>,
 }
 
-pub trait Positive {}
-impl Positive for Zero {}
-impl<T: Positive> Positive for Succ<T> {}
+pub trait NonNegative {}
+impl NonNegative for Zero {}
+impl<T: NonNegative> NonNegative for Succ<T> {}
 
-impl<T: Positive> Default for Succ<T> {
+impl<T: NonNegative> Default for Succ<T> {
     fn default() -> Self {
         Self { _data: PhantomData }
     }
@@ -21,14 +23,14 @@ pub type One = Succ<Zero>;
 pub type Two = Succ<One>;
 pub type Three = Succ<Two>;
 
-pub struct Pred<T: Negative> {
+pub struct Pred<T: NonPositive> {
     _data: PhantomData<T>,
 }
-pub trait Negative {}
-impl Negative for Zero {}
-impl<T: Negative> Negative for Pred<T> {}
+pub trait NonPositive {}
+impl NonPositive for Zero {}
+impl<T: NonPositive> NonPositive for Pred<T> {}
 
-impl<T: Negative> Default for Pred<T> {
+impl<T: NonPositive> Default for Pred<T> {
     fn default() -> Self {
         Self { _data: PhantomData }
     }
@@ -47,30 +49,30 @@ impl<U> Add<U> for Zero {
     type Result = U;
 }
 
-impl<A: Positive, B: Positive> Add<B> for Succ<A>
+impl<A: NonNegative, B: NonNegative> Add<B> for Succ<A>
 where
     A: Add<B>,
-    Plus<A, B>: Positive,
+    Plus<A, B>: NonNegative,
 {
     type Result = Succ<Plus<A, B>>;
 }
 
-impl<A: Negative, B: Negative> Add<B> for Pred<A>
+impl<A: NonPositive, B: NonPositive> Add<B> for Pred<A>
 where
     A: Add<B>,
-    Plus<A, B>: Negative,
+    Plus<A, B>: NonPositive,
 {
     type Result = Pred<Plus<A, B>>;
 }
 
-impl<A: Negative, B: Positive> Add<Succ<B>> for Pred<A>
+impl<A: NonPositive, B: NonNegative> Add<Succ<B>> for Pred<A>
 where
     A: Add<B>,
 {
     type Result = Plus<A, B>;
 }
 
-impl<A: Positive, B: Negative> Add<Pred<B>> for Succ<A>
+impl<A: NonNegative, B: NonPositive> Add<Pred<B>> for Succ<A>
 where
     A: Add<B>,
 {
@@ -86,21 +88,48 @@ impl Neg for Zero {
     type Result = Zero;
 }
 
-impl<T: Positive + Neg> Neg for Succ<T>
+impl<T: NonNegative + Neg> Neg for Succ<T>
 where
-    Negate<T>: Negative,
+    Negate<T>: NonPositive,
 {
     type Result = Pred<Negate<T>>;
 }
 
-impl<T: Negative + Neg> Neg for Pred<T>
+impl<T: NonPositive + Neg> Neg for Pred<T>
 where
-    Negate<T>: Positive,
+    Negate<T>: NonNegative,
 {
     type Result = Succ<Negate<T>>;
 }
 
 pub type Minus<A, B> = Plus<A, Negate<B>>;
+
+pub trait Number {
+    type IsNegative: Bool;
+}
+impl Number for Zero {
+    type IsNegative = False;
+}
+impl<T: NonNegative> Number for Succ<T> {
+    type IsNegative = False;
+}
+impl<T: NonPositive> Number for Pred<T> {
+    type IsNegative = True;
+}
+
+pub trait Calculable<T>: Add<T> + Neg + Add<Negate<T>> + Number
+where
+    T: Neg + Number,
+{
+}
+impl<A, B> Calculable<B> for A
+where
+    A: Add<B> + Neg + Add<Negate<B>> + Number,
+    B: Neg + Number,
+{
+}
+
+pub type LessThan<A, B> = <Minus<A, B> as Number>::IsNegative;
 
 #[cfg(test)]
 mod test {
@@ -150,5 +179,12 @@ mod test {
         static_type_eq!(MinOne, Minus<Zero, One>);
         static_type_eq!(One, Minus<One, Zero>);
         static_type_eq!(Zero, Minus<One, One>);
+    }
+
+    #[test]
+    fn test_lt() {
+        static_type_eq!(True, LessThan<Zero, One>);
+        static_type_eq!(False, LessThan<One, Zero>);
+        static_type_eq!(False, LessThan<Zero, Zero>);
     }
 }
