@@ -9,7 +9,7 @@ pub struct Succ<T: NonNegative> {
     _data: PhantomData<T>,
 }
 
-pub trait NonNegative {}
+pub trait NonNegative: Number {}
 impl NonNegative for Zero {}
 impl<T: NonNegative> NonNegative for Succ<T> {}
 
@@ -26,7 +26,7 @@ pub type Three = Succ<Two>;
 pub struct Pred<T: NonPositive> {
     _data: PhantomData<T>,
 }
-pub trait NonPositive {}
+pub trait NonPositive: Number {}
 impl NonPositive for Zero {}
 impl<T: NonPositive> NonPositive for Pred<T> {}
 
@@ -44,12 +44,12 @@ pub trait NonZero: Number {}
 impl<T: NonNegative> NonZero for Succ<T> {}
 impl<T: NonPositive> NonZero for Pred<T> {}
 
-pub trait Add<T> {
-    type Result;
+pub trait Add<T>: Number {
+    type Result: Number;
 }
 pub type Plus<A, B> = <A as Add<B>>::Result;
 
-impl<U> Add<U> for Zero {
+impl<U: Number> Add<U> for Zero {
     type Result = U;
 }
 
@@ -83,8 +83,8 @@ where
     type Result = Plus<A, B>;
 }
 
-pub trait Neg {
-    type Result;
+pub trait Neg: Number {
+    type Result: Number;
 }
 pub type Negate<T> = <T as Neg>::Result;
 

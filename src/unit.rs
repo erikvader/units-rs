@@ -5,17 +5,19 @@ use crate::{
     numbers as num, si,
 };
 
+// TODO: a cool macro to construct units from letters
+pub type Meter = Cons<si::Meter, num::One, ()>;
+pub type Second = Cons<si::Second, num::One, ()>;
+pub type Scalar = ();
+
 pub trait Unit {}
+
 pub struct Cons<B: si::BaseUnit, E: num::Number, R: Unit> {
     _data: PhantomData<(B, E, R)>,
 }
 
 impl Unit for () {}
 impl<B: si::BaseUnit, E: num::Number, R: Unit> Unit for Cons<B, E, R> {}
-
-pub type Meter = Cons<si::Meter, num::One, ()>;
-pub type Second = Cons<si::Second, num::One, ()>;
-pub type Scalar = ();
 
 pub trait Merge<O: Unit> {
     type Result: Unit;
@@ -68,7 +70,6 @@ impl<E1: num::Number, R1: Unit, B: si::BaseUnit, E2: num::Number, R2: Unit>
     MergePriv<Cons<B, E1, R1>, False, True> for Cons<B, E2, R2>
 where
     E1: num::Add<E2>,
-    num::Plus<E1, E2>: num::Number,
     R1: Merge<R2>,
     Cons<B, num::Plus<E1, E2>, Multiply<R1, R2>>: FilterCons,
 {
@@ -91,7 +92,20 @@ impl<B: si::BaseUnit, E: num::NonPositive, R: Unit> FilterCons for Cons<B, num::
     type Result = Self;
 }
 
-// TODO: division
+pub trait Recip: Unit {
+    type Result: Unit;
+}
+pub type Reciprocal<T> = <T as Recip>::Result;
+
+impl Recip for () {
+    type Result = ();
+}
+
+impl<B: si::BaseUnit, E: num::Neg, R: Recip> Recip for Cons<B, E, R> {
+    type Result = Cons<B, num::Negate<E>, Reciprocal<R>>;
+}
+
+pub type Divide<A, B> = Multiply<A, Reciprocal<B>>;
 
 #[cfg(test)]
 mod test {
@@ -100,6 +114,7 @@ mod test {
     use super::*;
 
     type SecondMeter = Cons<si::Meter, num::One, Cons<si::Second, num::One, ()>>;
+    type SecondMeterRecip = Cons<si::Meter, num::NegOne, Cons<si::Second, num::NegOne, ()>>;
     type SquareMeter = Cons<si::Meter, num::Two, ()>;
     type InverseMeter = Cons<si::Meter, num::NegOne, ()>;
 
@@ -125,5 +140,18 @@ mod test {
     fn test_multiply_cancel() {
         static_type_eq!(Scalar, Multiply<Meter, InverseMeter>);
         static_type_eq!(Scalar, Multiply<InverseMeter, Meter>);
+    }
+
+    #[test]
+    fn test_reciprocal() {
+        static_type_eq!(SecondMeterRecip, Reciprocal<SecondMeter>);
+    }
+
+    #[test]
+    fn test_division() {
+        static_type_eq!(Scalar, Divide<Meter, Meter>);
+        static_type_eq!(Meter, Divide<Meter, Scalar>);
+        static_type_eq!(InverseMeter, Divide<Scalar, Meter>);
+        static_type_eq!(Scalar, Divide<Scalar, Scalar>);
     }
 }

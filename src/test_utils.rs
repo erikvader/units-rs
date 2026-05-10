@@ -1,3 +1,6 @@
+// NOTE: to silence unused pub(crate) use ...
+#![allow(unused_imports)]
+
 macro_rules! static_type_eq {
     ($t1:ty, $t2:ty) => {
         let _: Option<$t1> = None::<$t2>;
